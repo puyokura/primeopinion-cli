@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/puyokura/primeopinion-cli/internal/device"
+	"github.com/puyokura/primeopinion-cli/internal/ext"
 	"github.com/puyokura/primeopinion-cli/internal/po"
 	"github.com/puyokura/primeopinion-cli/internal/ps"
 	"github.com/puyokura/primeopinion-cli/internal/state"
@@ -172,6 +173,39 @@ func tools() []map[string]any {
 			},
 		},
 		{
+			"name":        "primeopinion_external_cid",
+			"description": "Recover the supplier survey cid from the device browser history.",
+			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			"name":        "primeopinion_external_questions",
+			"description": "Fetch the nested supplier survey questions for a cid.",
+			"inputSchema": map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"cid": map[string]any{"type": "string"}},
+				"required":   []string{"cid"},
+			},
+		},
+		{
+			"name":        "primeopinion_external_answer",
+			"description": "Submit nested supplier survey answers and trigger completion.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"cid": map[string]any{"type": "string"},
+					"questions": map[string]any{
+						"type": "array",
+						"items": map[string]any{"type": "object", "properties": map[string]any{
+							"id":         map[string]any{"type": "string"},
+							"delay_time": map[string]any{"type": "integer"},
+							"answers":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+						}},
+					},
+				},
+				"required": []string{"cid", "questions"},
+			},
+		},
+		{
 			"name":        "primeopinion_device_screenshot",
 			"description": "Capture the device screen as a PNG image for visual survey answering.",
 			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
@@ -292,6 +326,53 @@ func call(name string, args map[string]any, statePath string) (string, error) {
 			return "", err
 		}
 		return jsonText(resp)
+	case "primeopinion_external_cid":
+		adb, err := device.ADBCommand()
+		if err != nil {
+			return "", err
+		}
+		raw, err := device.ChromeHistory(adb)
+		if err != nil {
+			return "", err
+		}
+		cid, ok := ext.FindCID(raw)
+		if !ok {
+			return "", fmt.Errorf("no supplier survey URL found in browser history")
+		}
+		return cid, nil
+	case "primeopinion_external_questions":
+		cid, _ := args["cid"].(string)
+		if cid == "" {
+			return "", fmt.Errorf("cid is required")
+		}
+		qs, err := ext.New().Questions(cid)
+		if err != nil {
+			return "", err
+		}
+		return jsonText(qs)
+	case "primeopinion_external_answer":
+		cid, _ := args["cid"].(string)
+		if cid == "" {
+			return "", fmt.Errorf("cid is required")
+		}
+		b, err := json.Marshal(args["questions"])
+		if err != nil {
+			return "", err
+		}
+		var answers []ext.Answer
+		if err := json.Unmarshal(b, &answers); err != nil {
+			return "", err
+		}
+		for i := range answers {
+			if answers[i].DelayTime <= 0 {
+				answers[i].DelayTime = 15000 + i*3000
+			}
+		}
+		final, err := ext.New().Submit(cid, answers)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("submitted %d answers; completion %s", len(answers), final), nil
 	case "primeopinion_device_tap":
 		x, _ := args["x"].(float64)
 		y, _ := args["y"].(float64)

@@ -256,3 +256,16 @@ func Swipe(adb string, x1, y1, x2, y2, ms int) error {
 	_, err := Run(adb, 15*time.Second, "shell", "input", "swipe", strconv.Itoa(x1), strconv.Itoa(y1), strconv.Itoa(x2), strconv.Itoa(y2), strconv.Itoa(ms))
 	return err
 }
+
+// ChromeHistory copies Chrome's History database from the device as bytes.
+func ChromeHistory(adb string) ([]byte, error) {
+	remote := "/sdcard/primeopinion-chrome-history"
+	if _, err := Run(adb, 30*time.Second, "shell", "cp", "/data/data/com.android.chromium/app_chrome/Default/History", remote); err != nil {
+		return nil, fmt.Errorf("read Chrome history (root adb required): %w", err)
+	}
+	local := filepath.Join(os.TempDir(), "primeopinion-chrome-history")
+	if _, err := Run(adb, 30*time.Second, "pull", remote, local); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(local)
+}

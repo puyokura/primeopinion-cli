@@ -62,6 +62,9 @@ Usage:
   primeopinion surveys start HASH [--policy=false] [--open] [--json] [--state FILE]
   primeopinion surveys answer HASH --question ID [--answer ID,ID] [--skip] [--open] [--json] [--state FILE]
   primeopinion surveys open URL
+  primeopinion surveys ext questions CID [--json]
+  primeopinion surveys ext answer CID --file FILE
+  primeopinion surveys ext cid [--history FILE]
   primeopinion device shot [--out FILE]
   primeopinion device tap X Y
   primeopinion device swipe X1 Y1 X2 Y2 [--duration ms]
@@ -345,6 +348,8 @@ func cmdSurveys(args []string, stdout, stderr io.Writer) int {
 		return surveysAnswer(args[1:], stdout, stderr)
 	case "open":
 		return surveysOpen(args[1:], stdout, stderr)
+	case "ext":
+		return surveysExt(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown surveys command %q\n", args[0])
 		return 2

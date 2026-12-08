@@ -51,10 +51,36 @@ primeopinion auth show
 | `surveys open <url>` | アンケートを端末のブラウザで開く |
 | `device shot` | 端末の画面を PNG で保存する |
 | `device tap` / `device swipe` | 端末を操作する |
+| `surveys ext questions <cid>` | 配信元の本編アンケートの質問を取得する |
+| `surveys ext answer <cid> --file FILE` | 本編アンケートに回答し、完了処理を呼ぶ |
+| `surveys ext cid` | 端末のブラウザ履歴から本編アンケートの cid を取り出す |
 | `mcp` | stdio の MCP サーバーを起動する |
 | `version` | 版を表示する |
 
 主なフラグは `--state`、`--json`、`surveys list --limit`、`surveys start --policy=false --open`、`surveys answer --skip --open`。
+
+## 多層アンケートの進め方
+
+アンケートは層になっている。アプリ内の事前質問のあと、合格 URL が配信元のプレスクリーナーへ転送し、その先に本編がある。本編は cid で識別され、質問と回答を API で扱える。
+
+```sh
+primeopinion surveys start HASH --open
+primeopinion surveys ext cid
+primeopinion surveys ext questions CID --json
+primeopinion surveys ext answer CID --file answers.json
+```
+
+`answers.json` は次のどれか。
+
+```json
+{"questions":[{"id":"question-id","delay_time":15000,"answers":["answer-id"]}]}
+```
+
+```json
+{"question-id":["answer-id"],"text-question-id":["自由回答"]}
+```
+
+`ext cid` は端末の Chrome 履歴を読むため root の adb を必要とする。読めない場合は `--history` で取得済みの History ファイルを渡す。
 
 ## MCP
 
@@ -69,7 +95,7 @@ primeopinion auth show
 }
 ```
 
-ツールは `primeopinion_profile`、`primeopinion_surveys`、`primeopinion_survey_start`、`primeopinion_survey_answer`、`primeopinion_survey_open`、`primeopinion_device_screenshot`、`primeopinion_device_tap`、`primeopinion_device_swipe`、`primeopinion_doctor`。
+ツールは `primeopinion_profile`、`primeopinion_surveys`、`primeopinion_survey_start`、`primeopinion_survey_answer`、`primeopinion_survey_open`、`primeopinion_external_cid`、`primeopinion_external_questions`、`primeopinion_external_answer`、`primeopinion_device_screenshot`、`primeopinion_device_tap`、`primeopinion_device_swipe`、`primeopinion_doctor`。
 
 ## 状態ファイル
 
@@ -112,5 +138,6 @@ go build -o primeopinion ./cmd/primeopinion
 
 ## ライセンス
 AGPL-3.0-only。詳細は LICENSE を参照。
+
 
 
