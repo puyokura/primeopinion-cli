@@ -2,12 +2,14 @@ package mcp
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"sync"
 
+	"github.com/puyokura/primeopinion-cli/internal/device"
 	"github.com/puyokura/primeopinion-cli/internal/po"
 	"github.com/puyokura/primeopinion-cli/internal/ps"
 	"github.com/puyokura/primeopinion-cli/internal/state"
@@ -23,10 +25,10 @@ type request struct {
 }
 
 type response struct {
-	JSONRPC string `json:"jsonrpc"`
+	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
-	Result  any    `json:"result,omitempty"`
-	Error   *rpcErr `json:"error,omitempty"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcErr         `json:"error,omitempty"`
 }
 
 type rpcErr struct {
@@ -94,6 +96,20 @@ func handle(req request, statePath string) response {
 			resp.Error = &rpcErr{Code: -32602, Message: "invalid params"}
 			return resp
 		}
+		if p.Name == "primeopinion_device_screenshot" {
+			adb, err := device.ADBCommand()
+			if err != nil {
+				return toolError(resp, err)
+			}
+			img, err := device.Screenshot(adb)
+			if err != nil {
+				return toolError(resp, err)
+			}
+			resp.Result = map[string]any{"content": []any{map[string]any{
+				"type": "image", "data": base64.StdEncoding.EncodeToString(img), "mimeType": "image/png",
+			}}}
+			return resp
+		}
 		res, err := call(p.Name, p.Arguments, statePath)
 		if err != nil {
 			// Tool errors are results with isError so the agent can read them.
@@ -153,6 +169,45 @@ func tools() []map[string]any {
 					"skip":     map[string]any{"type": "boolean"},
 				},
 				"required": []string{"hash", "question"},
+			},
+		},
+		{
+			"name":        "primeopinion_device_screenshot",
+			"description": "Capture the device screen as a PNG image for visual survey answering.",
+			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			"name":        "primeopinion_device_tap",
+			"description": "Tap the device screen at pixel coordinates.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"x": map[string]any{"type": "integer"},
+					"y": map[string]any{"type": "integer"},
+				},
+				"required": []string{"x", "y"},
+			},
+		},
+		{
+			"name":        "primeopinion_device_swipe",
+			"description": "Swipe on the device screen with pixel coordinates and duration.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"x1": map[string]any{"type": "integer"}, "y1": map[string]any{"type": "integer"},
+					"x2": map[string]any{"type": "integer"}, "y2": map[string]any{"type": "integer"},
+					"duration_ms": map[string]any{"type": "integer"},
+				},
+				"required": []string{"x1", "y1", "x2", "y2"},
+			},
+		},
+		{
+			"name":        "primeopinion_survey_open",
+			"description": "Open a survey URL on the connected device browser.",
+			"inputSchema": map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"url": map[string]any{"type": "string"}},
+				"required":   []string{"url"},
 			},
 		},
 		{
@@ -237,6 +292,47 @@ func call(name string, args map[string]any, statePath string) (string, error) {
 			return "", err
 		}
 		return jsonText(resp)
+	case "primeopinion_device_tap":
+		x, _ := args["x"].(float64)
+		y, _ := args["y"].(float64)
+		adb, err := device.ADBCommand()
+		if err != nil {
+			return "", err
+		}
+		if err := device.Tap(adb, int(x), int(y)); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("tapped %d,%d", int(x), int(y)), nil
+	case "primeopinion_device_swipe":
+		x1, _ := args["x1"].(float64)
+		y1, _ := args["y1"].(float64)
+		x2, _ := args["x2"].(float64)
+		y2, _ := args["y2"].(float64)
+		d, _ := args["duration_ms"].(float64)
+		if d <= 0 {
+			d = 300
+		}
+		adb, err := device.ADBCommand()
+		if err != nil {
+			return "", err
+		}
+		if err := device.Swipe(adb, int(x1), int(y1), int(x2), int(y2), int(d)); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("swiped %d,%d to %d,%d", int(x1), int(y1), int(x2), int(y2)), nil
+	case "primeopinion_survey_open":
+		u, _ := args["url"].(string)
+		if u == "" {
+			return "", fmt.Errorf("url is required")
+		}
+		adb, err := device.ADBCommand()
+		if err != nil {
+			return "", err
+		}
+		if err := device.OpenURL(adb, u); err != nil {
+			return "", err
+		}
+		return "opened on the device", nil
 	case "primeopinion_doctor":
 		out := map[string]any{}
 		if _, err := po.New(s.AuthToken).User(); err != nil {
@@ -276,3 +372,11 @@ func jsonText(v any) (string, error) {
 func StatePath() string { return state.Path("") }
 
 var _ = os.Stdin
+
+func toolError(resp response, err error) response {
+	resp.Result = map[string]any{
+		"content": []any{map[string]any{"type": "text", "text": err.Error()}},
+		"isError": true,
+	}
+	return resp
+}

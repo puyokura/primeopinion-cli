@@ -7,6 +7,8 @@ Prime Opinion のアンケート一覧と事前質問を扱う CLI/MCP クライ
 - アンケート一覧の取得（報酬・想定時間・ボーナス）
 - アンケート開始時の事前質問（プレクオリフィケーション）の取得と回答
 - 回答後の状態（継続・合格・不合格）と本編アンケート URL の取得
+- 合格したアンケートを端末のブラウザで開く
+- 端末の画面取得・タップ・スワイプ（AI エージェントが配信元アンケートを進めるため）
 - アカウント情報と疎通確認
 - 上記を MCP ツールとして AI エージェントへ提供
 
@@ -46,10 +48,13 @@ primeopinion auth show
 | `surveys list` | アンケート一覧を表示する |
 | `surveys start <hash>` | アンケートを開始し、最初の事前質問を表示する |
 | `surveys answer <hash> --question <id> --answer <id,...>` | 事前質問に回答し、次の質問か結果を表示する |
+| `surveys open <url>` | アンケートを端末のブラウザで開く |
+| `device shot` | 端末の画面を PNG で保存する |
+| `device tap` / `device swipe` | 端末を操作する |
 | `mcp` | stdio の MCP サーバーを起動する |
 | `version` | 版を表示する |
 
-主なフラグは `--state`、`--json`、`surveys list --limit`、`surveys start --policy=false`、`surveys answer --skip`。
+主なフラグは `--state`、`--json`、`surveys list --limit`、`surveys start --policy=false --open`、`surveys answer --skip --open`。
 
 ## MCP
 
@@ -64,7 +69,7 @@ primeopinion auth show
 }
 ```
 
-ツールは `primeopinion_profile`、`primeopinion_surveys`、`primeopinion_survey_start`、`primeopinion_survey_answer`、`primeopinion_doctor`。
+ツールは `primeopinion_profile`、`primeopinion_surveys`、`primeopinion_survey_start`、`primeopinion_survey_answer`、`primeopinion_survey_open`、`primeopinion_device_screenshot`、`primeopinion_device_tap`、`primeopinion_device_swipe`、`primeopinion_doctor`。
 
 ## 状態ファイル
 
@@ -101,7 +106,8 @@ go build -o primeopinion ./cmd/primeopinion
 
 - 認証はアプリと同じセッションを使う。パスワードや OTP は扱わない。
 - 回答はアカウントのプロフィールとして送信される。内容に責任を持つ。
-- 外部配信先のアンケートは自動回答しない。URL をエージェントや利用者が開いて進める。
+- 外部配信先のアンケートは CLI が自動回答しない。スクリーンショットとタップを MCP で公開するので、AI エージェントが画面を見て進める。
 
 ## ライセンス
 AGPL-3.0-only。詳細は LICENSE を参照。
+

@@ -39,6 +39,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdProfile(args[1:], stdout, stderr)
 	case "surveys":
 		return cmdSurveys(args[1:], stdout, stderr)
+	case "device":
+		return cmdDevice(args[1:], stdout, stderr)
 	case "mcp":
 		return cmdMCP(stdout, stderr)
 	default:
@@ -57,8 +59,12 @@ Usage:
   primeopinion doctor [--json] [--state FILE]
   primeopinion profile [--json] [--state FILE]
   primeopinion surveys list [--limit N] [--json] [--state FILE]
-  primeopinion surveys start HASH [--policy=false] [--json] [--state FILE]
-  primeopinion surveys answer HASH --question ID [--answer ID,ID] [--skip] [--json] [--state FILE]
+  primeopinion surveys start HASH [--policy=false] [--open] [--json] [--state FILE]
+  primeopinion surveys answer HASH --question ID [--answer ID,ID] [--skip] [--open] [--json] [--state FILE]
+  primeopinion surveys open URL
+  primeopinion device shot [--out FILE]
+  primeopinion device tap X Y
+  primeopinion device swipe X1 Y1 X2 Y2 [--duration ms]
   primeopinion mcp
   primeopinion version
 
@@ -337,6 +343,8 @@ func cmdSurveys(args []string, stdout, stderr io.Writer) int {
 		return surveysStart(args[1:], stdout, stderr)
 	case "answer":
 		return surveysAnswer(args[1:], stdout, stderr)
+	case "open":
+		return surveysOpen(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown surveys command %q\n", args[0])
 		return 2
@@ -422,6 +430,7 @@ func surveysStart(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	statePath := fs.String("state", "", "state file path")
 	policy := fs.Bool("policy", true, "accept the survey privacy policy")
+	open := fs.Bool("open", false, "open the survey URL on the device")
 	asJSON := fs.Bool("json", false, "JSON output")
 	flags, pos := splitArgs(args, map[string]bool{"--state": true, "-state": true})
 	if err := fs.Parse(flags); err != nil {
@@ -441,9 +450,15 @@ func surveysStart(args []string, stdout, stderr io.Writer) int {
 	}
 	if *asJSON {
 		printJSON(stdout, resp)
+		if *open {
+			openFlowURL(stderr, resp)
+		}
 		return 0
 	}
 	printFlow(stdout, resp)
+	if *open {
+		openFlowURL(stderr, resp)
+	}
 	return 0
 }
 
@@ -454,6 +469,7 @@ func surveysAnswer(args []string, stdout, stderr io.Writer) int {
 	question := fs.String("question", "", "question id")
 	answer := fs.String("answer", "", "comma separated answer ids")
 	skip := fs.Bool("skip", false, "skip the question when allowed")
+	open := fs.Bool("open", false, "open the survey URL on the device")
 	asJSON := fs.Bool("json", false, "JSON output")
 	flags, pos := splitArgs(args, map[string]bool{"--state": true, "-state": true, "--question": true, "-question": true, "--answer": true, "-answer": true})
 	if err := fs.Parse(flags); err != nil {
@@ -489,10 +505,33 @@ func surveysAnswer(args []string, stdout, stderr io.Writer) int {
 	}
 	if *asJSON {
 		printJSON(stdout, resp)
+		if *open {
+			openFlowURL(stderr, resp)
+		}
 		return 0
 	}
 	printFlow(stdout, resp)
+	if *open {
+		openFlowURL(stderr, resp)
+	}
 	return 0
+}
+
+func openFlowURL(w io.Writer, resp map[string]any) {
+	u, _ := resp["url"].(string)
+	if u == "" {
+		return
+	}
+	adb, err := device.ADBCommand()
+	if err != nil {
+		fmt.Fprintf(w, "open: %v\n", err)
+		return
+	}
+	if err := device.OpenURL(adb, u); err != nil {
+		fmt.Fprintf(w, "open: %v\n", err)
+		return
+	}
+	fmt.Fprintln(w, "opened the survey on the device")
 }
 
 // printFlow renders the qualification/answer state machine response.
@@ -527,3 +566,23 @@ func printFlow(w io.Writer, resp map[string]any) {
 	}
 }
 
+func surveysOpen(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("surveys open", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintln(stderr, "usage: primeopinion surveys open URL")
+		return 2
+	}
+	adb, err := device.ADBCommand()
+	if err != nil {
+		return fail(stderr, 1, err)
+	}
+	if err := device.OpenURL(adb, fs.Arg(0)); err != nil {
+		return fail(stderr, 1, err)
+	}
+	fmt.Fprintln(stdout, "opened the survey on the device")
+	return 0
+}

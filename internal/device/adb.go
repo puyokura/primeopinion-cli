@@ -114,7 +114,7 @@ func FreePort() (int, error) {
 }
 
 type cdpTarget struct {
-	URL             string `json:"url"`
+	URL               string `json:"url"`
 	WebSocketDebugger string `json:"webSocketDebuggerUrl"`
 }
 
@@ -211,4 +211,48 @@ func parseCookies(raw string) map[string]string {
 		out[name] = value
 	}
 	return out
+}
+
+// OpenURL launches a URL in the device browser.
+func OpenURL(adb, target string) error {
+	_, err := Run(adb, 15*time.Second, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "'"+target+"'")
+	return err
+}
+
+// Screenshot captures the device screen as PNG bytes.
+func Screenshot(adb string) ([]byte, error) {
+	cmd := exec.Command(adb, "exec-out", "screencap", "-p")
+	var out, errb bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errb
+	done := make(chan error, 1)
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			return nil, fmt.Errorf("screencap: %w: %s", err, strings.TrimSpace(errb.String()))
+		}
+	case <-time.After(20 * time.Second):
+		_ = cmd.Process.Kill()
+		return nil, errors.New("screencap timed out")
+	}
+	if out.Len() == 0 {
+		return nil, errors.New("screencap returned no data")
+	}
+	return out.Bytes(), nil
+}
+
+// Tap sends a tap at absolute screen coordinates.
+func Tap(adb string, x, y int) error {
+	_, err := Run(adb, 10*time.Second, "shell", "input", "tap", strconv.Itoa(x), strconv.Itoa(y))
+	return err
+}
+
+// Swipe sends a swipe gesture.
+func Swipe(adb string, x1, y1, x2, y2, ms int) error {
+	_, err := Run(adb, 15*time.Second, "shell", "input", "swipe", strconv.Itoa(x1), strconv.Itoa(y1), strconv.Itoa(x2), strconv.Itoa(y2), strconv.Itoa(ms))
+	return err
 }
