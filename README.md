@@ -84,6 +84,7 @@ primeopinion auth show
 | `PRIMEOPINION_STATE` | `--state` | 状態ファイルの保存先 |
 | `PRIMEOPINION_ADB` | `--adb` | adb 実行ファイル |
 | `PRIMEOPINION_CDP_PORT` | `--port` | WebView 転送に使うローカルポート |
+| `PRIMEOPINION_MAX_QUALIFY_PER_HOUR` | なし | 1 時間あたりのアンケート開始上限。既定 6 |
 
 保存は一時ファイルと rename で行い、Unix では `0600` にする。トークンは表示しない。
 
@@ -106,8 +107,10 @@ go build -o primeopinion ./cmd/primeopinion
 
 - 認証はアプリと同じセッションを使う。パスワードや OTP は扱わない。
 - 回答はアカウントのプロフィールとして送信される。内容に責任を持つ。
-- 外部配信先のアンケートは CLI が自動回答しない。スクリーンショットとタップを MCP で公開するので、AI エージェントが画面を見て進める。
+- アンケートは多層になる。アプリ内の事前質問のあと、合格 URL が配信元のプレスクリーナーへ転送し、その先に本編がある。CLI は各層の URL を開き、スクリーンショットとタップを MCP で公開するので、AI エージェントが画面を見て層ごとに進める。
+- 連続送信を避けるため、アンケート開始は 1 時間あたり既定 6 回で止める。
 
 ## ライセンス
 AGPL-3.0-only。詳細は LICENSE を参照。
+
 

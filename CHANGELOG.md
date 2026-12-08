@@ -13,9 +13,11 @@
 - `surveys start` / `surveys answer` で事前質問を進める。
 - MCP ツールとして `primeopinion_profile`、`primeopinion_surveys`、`primeopinion_survey_start`、`primeopinion_survey_answer`、`primeopinion_survey_open`、`primeopinion_device_screenshot`、`primeopinion_device_tap`、`primeopinion_device_swipe`、`primeopinion_doctor` を提供する。
 - 合格したアンケートを端末のブラウザで開く `surveys open` と、画面取得・タップ・スワイプを追加する。
+- アンケート開始の回数制限（既定 1 時間 6 回）を追加する。
 
 ### 注意点
 
 - 本編アンケートは外部配信先で動く。CLI は合格時の URL を返すまでを担当する。
 - 回答はアカウントのプロフィールとして送信される。
+
 

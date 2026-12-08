@@ -21,6 +21,9 @@ type State struct {
 	Localization string `json:"localization,omitempty"`
 	SavedAt      string `json:"saved_at"`
 	Source       string `json:"source,omitempty"`
+	// QualifyAttempts records recent survey-start timestamps to rate limit
+	// repeated qualification requests.
+	QualifyAttempts []string `json:"qualify_attempts,omitempty"`
 }
 
 // Path resolves the state file location. Precedence: explicit flag, environment,

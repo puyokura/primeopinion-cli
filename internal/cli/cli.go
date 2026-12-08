@@ -440,11 +440,18 @@ func surveysStart(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage: primeopinion surveys start HASH")
 		return 2
 	}
-	c, code := surveysClient(stderr, state.Path(*statePath))
-	if c == nil {
-		return code
+	sp := state.Path(*statePath)
+	s, code, err := loadState(sp)
+	if err != nil {
+		return fail(stderr, code, err)
 	}
-	resp, err := c.Qualification(pos[0], *policy)
+	if s.PSUHash == "" {
+		return fail(stderr, 3, errors.New("survey user hash is missing; re-import the device session"))
+	}
+	if err := qualifyGate(sp, s); err != nil {
+		return fail(stderr, 1, err)
+	}
+	resp, err := ps.New(s.PSUHash).Qualification(pos[0], *policy)
 	if err != nil {
 		return fail(stderr, 1, err)
 	}
