@@ -1,0 +1,32 @@
+# Local analysis material stays on disk but never enters the published history.
+/analysis/
+/work/
+/tmp/
+
+# Distributor packages and decompiler output
+*.apk
+*.apkm
+*.apks
+*.xapk
+*.aab
+*.bundle
+*.hbc
+
+# Build products
+/bin/
+/target/
+
+# Local state and credentials
+*.state
+state.json
+.env
+.env.*
+
+# Editor and tool scratch
+.dsh/
+rea/
+*.log
+*.bak
+
+# Project-scoped agent instructions
+AGENTS.md

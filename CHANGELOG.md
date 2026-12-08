@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.1.0 - 2026-12-09
+
+### 変更点
+
+- 初版。Go の単一バイナリで CLI と MCP を同居させた。
+- 端末の WebView からセッションを取り込む `auth device` を実装した。
+
+### 新機能
+
+- `surveys list` でアンケート一覧を取得する。
+- `surveys start` / `surveys answer` で事前質問を進める。
+- MCP ツールとして `primeopinion_profile`、`primeopinion_surveys`、`primeopinion_survey_start`、`primeopinion_survey_answer`、`primeopinion_doctor` を提供する。
+
+### 注意点
+
+- 本編アンケートは外部配信先で動く。CLI は合格時の URL を返すまでを担当する。
+- 回答はアカウントのプロフィールとして送信される。

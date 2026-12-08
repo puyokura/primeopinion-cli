@@ -1,0 +1,70 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          name="primeopinion-${{ matrix.goos }}-${{ matrix.goarch }}"
+          mkdir -p dist
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            go build -trimpath -ldflags "-s -w" -o "dist/$name/primeopinion.exe" ./cmd/primeopinion
+          else
+            go build -trimpath -ldflags "-s -w" -o "dist/$name/primeopinion" ./cmd/primeopinion
+          fi
+          cp README.md LICENSE "dist/$name/"
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            (cd dist && zip -r "$name.zip" "$name")
+          else
+            (cd dist && tar -czf "$name.tar.gz" "$name")
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: primeopinion-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*.zip
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: primeopinion-tar-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*.tar.gz
+          if-no-files-found: ignore
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          fail_on_unmatched_files: false
